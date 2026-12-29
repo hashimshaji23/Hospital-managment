@@ -7,6 +7,11 @@ import {
   Info, CalendarDays, Clock, CheckCircle, Loader2,
 } from 'lucide-react'
 import { api } from '../utils/api'
+import {
+  sanitizePhoneInput,
+  validateBookingField,
+  validateBookingForm,
+} from '../utils/validation'
 
 const formatDateLabel = (dateStr) => {
   const d = new Date(dateStr)
@@ -32,6 +37,7 @@ const DoctorDetail = () => {
   const [paymentMethod, setPaymentMethod] = useState("Cash")
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState("")
+  const [fieldErrors, setFieldErrors] = useState({})
 
   const [form, setForm] = useState({ patientName: "", mobile: "", age: "", gender: "", email: "" })
 
@@ -39,6 +45,10 @@ const DoctorDetail = () => {
     let active = true
     setLoading(true)
     setError("")
+    setSelectedDate("")
+    setSelectedTime("")
+    setSubmitError("")
+    setFieldErrors({})
     api.get(`/doctors/${id}`)
       .then((res) => { if (active) setDoctor(res.data) })
       .catch((err) => { if (active) setError(err.message || "Doctor not found") })
@@ -67,8 +77,21 @@ const DoctorDetail = () => {
   }, [dates, selectedDate])
 
   const slots = doctor?.schedule?.[selectedDate] || []
+  const isAvailable = doctor?.availability !== "Unavailable"
 
-  const isValid = form.patientName && form.mobile && selectedDate && selectedTime
+  const updateField = (key, rawValue) => {
+    const value = key === "mobile" ? sanitizePhoneInput(rawValue) : rawValue
+    setForm((prev) => ({ ...prev, [key]: value }))
+    if (fieldErrors[key]) {
+      setFieldErrors((prev) => ({ ...prev, [key]: validateBookingField(key, value) }))
+    }
+    if (submitError) setSubmitError("")
+  }
+
+  const handleBlur = (key) => {
+    const msg = validateBookingField(key, form[key])
+    setFieldErrors((prev) => ({ ...prev, [key]: msg }))
+  }
 
   const handleBook = async () => {
     setSubmitError("")
@@ -76,20 +99,28 @@ const DoctorDetail = () => {
       setSubmitError("Please sign in to book an appointment.")
       return
     }
-    if (!isValid) {
-      setSubmitError("Please fill in your details and pick a date/time.")
+    if (!isAvailable) {
+      setSubmitError("This doctor is currently unavailable for booking.")
       return
     }
+
+    const errors = validateBookingForm({ form, selectedDate, selectedTime })
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) {
+      setSubmitError("Please fix the highlighted fields before confirming.")
+      return
+    }
+
     setSubmitting(true)
     try {
       const token = getToken()
       const res = await api.post("/appointments", {
         doctorId: doctor._id || id,
-        patientName: form.patientName,
-        mobile: form.mobile,
-        age: form.age,
+        patientName: form.patientName.trim(),
+        mobile: form.mobile.trim(),
+        age: form.age === "" ? "" : Number(form.age),
         gender: form.gender,
-        email: form.email,
+        email: form.email.trim(),
         date: selectedDate,
         time: selectedTime,
         fee: doctor.fee,
@@ -241,7 +272,11 @@ const DoctorDetail = () => {
                       return (
                         <button
                           key={d}
-                          onClick={() => { setSelectedDate(d); setSelectedTime("") }}
+                          onClick={() => {
+                            setSelectedDate(d)
+                            setSelectedTime("")
+                            setFieldErrors((prev) => ({ ...prev, date: "", time: "" }))
+                          }}
                           className={`${ds.dateButton} ${selected ? ds.dateButtonSelected : ds.dateButtonUnselected}`}
                         >
                           <div className={ds.dateContent}>
@@ -254,25 +289,90 @@ const DoctorDetail = () => {
                     })}
                   </div>
                 </div>
+                {fieldErrors.date && (
+                  <p className="text-xs font-medium text-rose-600 mt-1.5">{fieldErrors.date}</p>
+                )}
 
                 <div className={ds.patientForm}>
                   <h4 className={ds.patientFormTitle}>Your Details</h4>
                   <div className={ds.patientFormGrid}>
-                    <input className={ds.formInput} placeholder="Full name"
-                      value={form.patientName} onChange={(e) => setForm({ ...form, patientName: e.target.value })} />
-                    <input className={ds.formInput} placeholder="Mobile number"
-                      value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
-                    <input className={ds.formInput} placeholder="Age" type="number"
-                      value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })} />
-                    <select className={ds.formSelect} value={form.gender}
-                      onChange={(e) => setForm({ ...form, gender: e.target.value })}>
-                      <option value="">Gender</option>
-                      <option value="Male">Male</option>
-                      <option value="Female">Female</option>
-                      <option value="Other">Other</option>
-                    </select>
-                    <input className={ds.emailInput} placeholder="Email (optional, for receipts)"
-                      value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                    <div>
+                      <input
+                        className={`${ds.formInput} ${fieldErrors.patientName ? "!border-rose-400 !ring-rose-200" : ""}`}
+                        placeholder="Full name *"
+                        aria-invalid={!!fieldErrors.patientName}
+                        value={form.patientName}
+                        onChange={(e) => updateField("patientName", e.target.value)}
+                        onBlur={() => handleBlur("patientName")}
+                      />
+                      {fieldErrors.patientName && (
+                        <p className="text-xs text-rose-600 mt-1">{fieldErrors.patientName}</p>
+                      )}
+                    </div>
+                    <div>
+                      <input
+                        type="tel"
+                        inputMode="tel"
+                        maxLength={20}
+                        className={`${ds.formInput} ${fieldErrors.mobile ? "!border-rose-400 !ring-rose-200" : ""}`}
+                        placeholder="Mobile number *"
+                        aria-invalid={!!fieldErrors.mobile}
+                        value={form.mobile}
+                        onChange={(e) => updateField("mobile", e.target.value)}
+                        onBlur={() => handleBlur("mobile")}
+                      />
+                      {fieldErrors.mobile && (
+                        <p className="text-xs text-rose-600 mt-1">{fieldErrors.mobile}</p>
+                      )}
+                    </div>
+                    <div>
+                      <input
+                        className={`${ds.formInput} ${fieldErrors.age ? "!border-rose-400 !ring-rose-200" : ""}`}
+                        placeholder="Age (optional)"
+                        type="number"
+                        min="0"
+                        max="120"
+                        step="1"
+                        aria-invalid={!!fieldErrors.age}
+                        value={form.age}
+                        onChange={(e) => updateField("age", e.target.value)}
+                        onBlur={() => handleBlur("age")}
+                      />
+                      {fieldErrors.age && (
+                        <p className="text-xs text-rose-600 mt-1">{fieldErrors.age}</p>
+                      )}
+                    </div>
+                    <div>
+                      <select
+                        className={`${ds.formSelect} ${fieldErrors.gender ? "!border-rose-400 !ring-rose-200" : ""}`}
+                        aria-invalid={!!fieldErrors.gender}
+                        value={form.gender}
+                        onChange={(e) => updateField("gender", e.target.value)}
+                        onBlur={() => handleBlur("gender")}
+                      >
+                        <option value="">Gender (optional)</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                      </select>
+                      {fieldErrors.gender && (
+                        <p className="text-xs text-rose-600 mt-1">{fieldErrors.gender}</p>
+                      )}
+                    </div>
+                    <div className="sm:col-span-2">
+                      <input
+                        type="email"
+                        className={`${ds.emailInput} ${fieldErrors.email ? "!border-rose-400 !ring-rose-200" : ""}`}
+                        placeholder="Email (optional, for receipts)"
+                        aria-invalid={!!fieldErrors.email}
+                        value={form.email}
+                        onChange={(e) => updateField("email", e.target.value)}
+                        onBlur={() => handleBlur("email")}
+                      />
+                      {fieldErrors.email && (
+                        <p className="text-xs text-rose-600 mt-1">{fieldErrors.email}</p>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -288,7 +388,10 @@ const DoctorDetail = () => {
                     return (
                       <button
                         key={t}
-                        onClick={() => setSelectedTime(t)}
+                        onClick={() => {
+                          setSelectedTime(t)
+                          setFieldErrors((prev) => ({ ...prev, time: "" }))
+                        }}
                         className={`${ds.timeSlotButton} ${selected ? ds.timeSlotButtonSelected : ds.timeSlotButtonUnselected}`}
                       >
                         <span className={ds.timeSlotContent}>
@@ -298,6 +401,9 @@ const DoctorDetail = () => {
                     )
                   })}
                 </div>
+                {fieldErrors.time && (
+                  <p className="text-xs font-medium text-rose-600 mt-1.5">{fieldErrors.time}</p>
+                )}
 
                 <div className={ds.summaryContainer}>
                   <div className={ds.summaryItem}>
@@ -330,17 +436,22 @@ const DoctorDetail = () => {
                     </div>
                   </div>
 
+                  {!isAvailable && (
+                    <p className="text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-xs sm:text-sm mb-3">
+                      This doctor is currently unavailable for booking.
+                    </p>
+                  )}
                   {submitError && <p className="text-rose-600 text-sm mb-2">{submitError}</p>}
 
                   {isAuthenticated ? (
                     <button
-                      disabled={!isValid || submitting}
+                      disabled={!isAvailable || submitting}
                       onClick={handleBook}
-                      className={`${ds.bookingButton} ${isValid && !submitting ? ds.bookingButtonEnabled : ds.bookingButtonDisabled}`}
+                      className={`${ds.bookingButton} ${isAvailable && !submitting ? ds.bookingButtonEnabled : ds.bookingButtonDisabled}`}
                     >
                       <span className={ds.bookingButtonContent}>
                         {submitting ? <Loader2 className={`${ds.bookingIcon} animate-spin`} /> : <CheckCircle className={ds.bookingIcon} />}
-                        {submitting ? "Booking..." : "Confirm Appointment"}
+                        {submitting ? "Booking..." : isAvailable ? "Confirm Appointment" : "Currently Unavailable"}
                       </span>
                     </button>
                   ) : (

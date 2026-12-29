@@ -4,6 +4,7 @@ import Doctor from "../models/Doctor.js";
 import dotenv from 'dotenv'
 
 import User from "../models/User.js";
+import { validateBookingDetails } from "../utils/validation.js";
 dotenv.config();
 
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
@@ -135,10 +136,18 @@ export const creatAppointment = async (req, res) => {
             message: "Authentication is required"
         });
 
-        if (!doctorId || !patientName || !mobile || !date || !time) {
+        if (!doctorId || !date || !time) {
             return res.status(400).json({
                 success: false,
-                message: "All fields are required"
+                message: "Doctor, date, and time slot are required."
+            });
+        }
+
+        const validationError = validateBookingDetails({ patientName, mobile, age, gender, email });
+        if (validationError) {
+            return res.status(400).json({
+                success: false,
+                message: validationError
             });
         }
 
@@ -177,6 +186,12 @@ export const creatAppointment = async (req, res) => {
             success: false,
             message: "Doctor not found"
         });
+        if (String(doctor.availability).toLowerCase() === "unavailable") {
+            return res.status(400).json({
+                success: false,
+                message: "This doctor is currently unavailable for booking."
+            });
+        }
 
         // Resolve owner, names, images, etc.
         let resolvedOwner = ownerFromBody || doctor.owner || null;
@@ -247,7 +262,10 @@ export const creatAppointment = async (req, res) => {
         }
 
         // Online: Stripe
-        if (!stripe) return res.status(500).json({ success: false, message: "Stripe not configured on server" });
+        if (!stripe) return res.status(400).json({
+            success: false,
+            message: "Online payment is not configured on the server yet. Please choose Cash payment."
+        });
 
         const frontBase = buildFrontendBase(req);
         if (!frontBase) {

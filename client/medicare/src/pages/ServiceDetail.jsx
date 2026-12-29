@@ -4,6 +4,11 @@ import { serviceDetailStyles as ds } from '../assets/dummyStyles'
 import { useAuth } from '../context/AuthContext'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import { api } from '../utils/api'
+import {
+  sanitizePhoneInput,
+  validateBookingField,
+  validateBookingForm,
+} from '../utils/validation'
 
 const ServiceDetail = () => {
   const { id } = useParams()
@@ -20,6 +25,7 @@ const ServiceDetail = () => {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState("")
   const [submitSuccess, setSubmitSuccess] = useState("")
+  const [fieldErrors, setFieldErrors] = useState({})
 
   const [form, setForm] = useState({ patientName: "", mobile: "", age: "", gender: "", email: "" })
 
@@ -31,6 +37,7 @@ const ServiceDetail = () => {
     setSelectedTime("")
     setSubmitError("")
     setSubmitSuccess("")
+    setFieldErrors({})
     api.get(`/services/${id}`)
       .then((res) => { if (active) setService(res.data || res.service) })
       .catch((err) => { if (active) setError(err.message || "Service not found") })
@@ -55,18 +62,34 @@ const ServiceDetail = () => {
   const slots = service?.slots?.[selectedDate] || []
 
   const isAvailable = service?.available !== false
-  const isValid = isAvailable && form.patientName.trim() && form.mobile.trim() && selectedDate && selectedTime
+
+  const updateField = (key, rawValue) => {
+    const value = key === "mobile" ? sanitizePhoneInput(rawValue) : rawValue
+    setForm((prev) => ({ ...prev, [key]: value }))
+    if (fieldErrors[key]) {
+      setFieldErrors((prev) => ({ ...prev, [key]: validateBookingField(key, value) }))
+    }
+    if (submitError) setSubmitError("")
+  }
+
+  const handleBlur = (key) => {
+    const msg = validateBookingField(key, form[key])
+    setFieldErrors((prev) => ({ ...prev, [key]: msg }))
+  }
 
   const handleBook = async () => {
     setSubmitError("")
     setSubmitSuccess("")
     if (!isAuthenticated) { setSubmitError("Please sign in to book."); return }
     if (!isAvailable) { setSubmitError("This service is currently unavailable for booking."); return }
-    if (!isValid) { setSubmitError("Please fill your details and pick a date/time."); return }
-    if (form.age !== "" && (Number(form.age) < 0 || Number(form.age) > 130)) {
-      setSubmitError("Please enter a valid age.")
+
+    const errors = validateBookingForm({ form, selectedDate, selectedTime })
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) {
+      setSubmitError("Please fix the highlighted fields before confirming.")
       return
     }
+
     setSubmitting(true)
     try {
       const token = getToken()
@@ -75,7 +98,7 @@ const ServiceDetail = () => {
         serviceName: service.name,
         patientName: form.patientName.trim(),
         mobile: form.mobile.trim(),
-        age: form.age,
+        age: form.age === "" ? "" : Number(form.age),
         gender: form.gender,
         email: form.email.trim(),
         date: selectedDate,
@@ -139,21 +162,83 @@ const ServiceDetail = () => {
           <div className={ds.detailsContainer}>
             <h3 className={ds.detailsTitle}>Your Details</h3>
             <div className={ds.detailsGrid}>
-              <input className={ds.input} placeholder="Full name"
-                value={form.patientName} onChange={(e) => setForm({ ...form, patientName: e.target.value })} />
-              <input className={ds.input} placeholder="Mobile number"
-                value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
-              <input className={ds.input} placeholder="Age" type="number" min="0" max="130"
-                value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })} />
-              <select className={ds.input} value={form.gender}
-                onChange={(e) => setForm({ ...form, gender: e.target.value })}>
-                <option value="">Gender</option>
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Other">Other</option>
-              </select>
-              <input className={ds.emailInput} placeholder="Email (optional)"
-                value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              <div>
+                <input
+                  className={`${ds.input} ${fieldErrors.patientName ? "!border-rose-400 !ring-rose-200" : ""}`}
+                  placeholder="Full name *"
+                  aria-invalid={!!fieldErrors.patientName}
+                  value={form.patientName}
+                  onChange={(e) => updateField("patientName", e.target.value)}
+                  onBlur={() => handleBlur("patientName")}
+                />
+                {fieldErrors.patientName && (
+                  <p className="text-xs text-rose-600 mt-1">{fieldErrors.patientName}</p>
+                )}
+              </div>
+              <div>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={20}
+                  className={`${ds.input} ${fieldErrors.mobile ? "!border-rose-400 !ring-rose-200" : ""}`}
+                  placeholder="Mobile number *"
+                  aria-invalid={!!fieldErrors.mobile}
+                  value={form.mobile}
+                  onChange={(e) => updateField("mobile", e.target.value)}
+                  onBlur={() => handleBlur("mobile")}
+                />
+                {fieldErrors.mobile && (
+                  <p className="text-xs text-rose-600 mt-1">{fieldErrors.mobile}</p>
+                )}
+              </div>
+              <div>
+                <input
+                  className={`${ds.input} ${fieldErrors.age ? "!border-rose-400 !ring-rose-200" : ""}`}
+                  placeholder="Age (optional)"
+                  type="number"
+                  min="0"
+                  max="120"
+                  step="1"
+                  aria-invalid={!!fieldErrors.age}
+                  value={form.age}
+                  onChange={(e) => updateField("age", e.target.value)}
+                  onBlur={() => handleBlur("age")}
+                />
+                {fieldErrors.age && (
+                  <p className="text-xs text-rose-600 mt-1">{fieldErrors.age}</p>
+                )}
+              </div>
+              <div>
+                <select
+                  className={`${ds.input} ${fieldErrors.gender ? "!border-rose-400 !ring-rose-200" : ""}`}
+                  aria-invalid={!!fieldErrors.gender}
+                  value={form.gender}
+                  onChange={(e) => updateField("gender", e.target.value)}
+                  onBlur={() => handleBlur("gender")}
+                >
+                  <option value="">Gender (optional)</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+                {fieldErrors.gender && (
+                  <p className="text-xs text-rose-600 mt-1">{fieldErrors.gender}</p>
+                )}
+              </div>
+              <div className="sm:col-span-2">
+                <input
+                  type="email"
+                  className={`${ds.emailInput} ${fieldErrors.email ? "!border-rose-400 !ring-rose-200" : ""}`}
+                  placeholder="Email (optional)"
+                  aria-invalid={!!fieldErrors.email}
+                  value={form.email}
+                  onChange={(e) => updateField("email", e.target.value)}
+                  onBlur={() => handleBlur("email")}
+                />
+                {fieldErrors.email && (
+                  <p className="text-xs text-rose-600 mt-1">{fieldErrors.email}</p>
+                )}
+              </div>
             </div>
 
             <div className="mt-4">
@@ -173,12 +258,23 @@ const ServiceDetail = () => {
                 <div className={ds.dateButtonsContainer}>
                   {dates.length === 0 && <p className="text-gray-500 text-sm">No dates available.</p>}
                   {dates.map((d) => (
-                    <span key={d} onClick={() => { setSelectedDate(d); setSelectedTime("") }} className={ds.dateButton(d === selectedDate)}>
+                    <span
+                      key={d}
+                      onClick={() => {
+                        setSelectedDate(d)
+                        setSelectedTime("")
+                        setFieldErrors((prev) => ({ ...prev, date: "", time: "" }))
+                      }}
+                      className={ds.dateButton(d === selectedDate)}
+                    >
                       {d}
                     </span>
                   ))}
                 </div>
               </div>
+              {fieldErrors.date && (
+                <p className="text-xs font-medium text-rose-600 mt-1.5">{fieldErrors.date}</p>
+              )}
             </div>
 
             <div className={ds.timeSection}>
@@ -187,12 +283,22 @@ const ServiceDetail = () => {
                 <div className={ds.timeButtonsContainer}>
                   {slots.length === 0 && <p className={ds.noSlotsMessage}>No slots for this date.</p>}
                   {slots.map((t) => (
-                    <span key={t} onClick={() => setSelectedTime(t)} className={ds.timeButton(t === selectedTime)}>
+                    <span
+                      key={t}
+                      onClick={() => {
+                        setSelectedTime(t)
+                        setFieldErrors((prev) => ({ ...prev, time: "" }))
+                      }}
+                      className={ds.timeButton(t === selectedTime)}
+                    >
                       {t}
                     </span>
                   ))}
                 </div>
               </div>
+              {fieldErrors.time && (
+                <p className="text-xs font-medium text-rose-600 mt-1.5">{fieldErrors.time}</p>
+              )}
             </div>
 
             {!isAvailable && (
@@ -204,7 +310,7 @@ const ServiceDetail = () => {
             {submitSuccess && <p className={ds.successMessage}>{submitSuccess}</p>}
 
             {isAuthenticated ? (
-              <button disabled={!isValid || submitting} onClick={handleBook} className={ds.submitButton(isValid, submitting)}>
+              <button disabled={!isAvailable || submitting} onClick={handleBook} className={ds.submitButton(isAvailable, submitting)}>
                 {submitting ? "Booking..." : isAvailable ? "Confirm Booking" : "Currently Unavailable"}
               </button>
             ) : (

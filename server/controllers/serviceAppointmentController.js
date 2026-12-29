@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Stripe from "stripe";
 import ServiceAppointment from "../models/serviceAppointment.js";
 import Service from "../models/Service.js";
+import { validateBookingDetails } from "../utils/validation.js";
 
 const stripeKey = process.env.STRIPE_SECRET_KEY || null;
 const stripe = stripeKey ? new Stripe(stripeKey, { apiVersion: "2023-10-16" }) : null;
@@ -87,20 +88,17 @@ export const createServiceAppointment = async (req, res) => {
         if (!serviceId || !mongoose.isValidObjectId(serviceId)) {
             return res.status(400).json({ success: false, message: "Valid serviceId is required" });
         }
-        if (!patientName || !String(patientName).trim()) {
-            return res.status(400).json({ success: false, message: "Patient name is required" });
+
+        const validationError = validateBookingDetails({ patientName, mobile, age, gender, email });
+        if (validationError) {
+            return res.status(400).json({ success: false, message: validationError });
         }
-        if (!mobile || !String(mobile).trim()) {
-            return res.status(400).json({ success: false, message: "Mobile number is required" });
-        }
+
         if (!date || !String(date).trim()) {
             return res.status(400).json({ success: false, message: "Date is required (YYYY-MM-DD)" });
         }
 
-        const numericAge = age !== undefined && age !== null && age !== "" ? Number(age) : undefined;
-        if (numericAge !== undefined && (!Number.isFinite(numericAge) || numericAge < 0 || numericAge > 130)) {
-            return res.status(400).json({ success: false, message: "Age must be a valid number between 0 and 130" });
-        }
+        const numericAge = age !== undefined && age !== null && String(age).trim() !== "" ? Number(age) : undefined;
 
         let finalHour = hour !== undefined ? safeNumber(hour) : null;
         let finalMinute = minute !== undefined ? safeNumber(minute) : null;
