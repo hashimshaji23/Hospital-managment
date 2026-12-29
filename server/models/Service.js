@@ -23,5 +23,5 @@ const serviceShema = new mongoose.Schema({
 
 serviceShema.index({name: "text", shortDescription: "text"});
 
-const Service = mongoose.model.Service || mongoose.model("service", serviceShema);
+const Service = mongoose.models.Service || mongoose.model("service", serviceShema);
 export default Service;

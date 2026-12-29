@@ -68,7 +68,28 @@ export async function createDoctor(req, res) {
     if (!body.email || !body.password || !body.name) {
       return res.status(400).json({
         success: false,
-        message: "name , email and password are required"
+        message: "name, email and password are required"
+      })
+    }
+
+    const numericFee = body.fee !== undefined && body.fee !== "" ? Number(body.fee) : 0;
+    if (!Number.isFinite(numericFee) || numericFee < 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Fee must be a valid non-negative number"
+      })
+    }
+    const numericRating = body.rating !== undefined && body.rating !== "" ? Number(body.rating) : 0;
+    if (!Number.isFinite(numericRating) || numericRating < 0 || numericRating > 5) {
+      return res.status(400).json({
+        success: false,
+        message: "Rating must be between 0 and 5"
+      })
+    }
+    if (String(body.password).length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 6 characters"
       })
     }
 
@@ -106,11 +127,11 @@ export async function createDoctor(req, res) {
       qualifications: body.qualifications || "",
       location: body.location || "",
       about: body.about || "",
-      fee: body.fee !== undefined ? Number(body.fee) : 0,
+      fee: numericFee,
       schedule,
       success: body.success || "",
       patients: body.patients || "",
-      rating: body.rating !== undefined ? Number(body.rating) : 0,
+      rating: numericRating,
     });
 
     await doc.save();
@@ -289,8 +310,24 @@ export async function updateDoctor(req, res) {
 
     if (body.schedule) existing.schedule = parseScheduleInput(body.schedule);
 
-    const updatable = ["name", "specialization", "experience", "qualifications", "location", "about", "fee", "availability", "success", "patients", "rating"];
-    updatable.forEach((k) => { if (body[k] !== undefined) existing[k] = body[k]; });
+    const updatable = ["name", "specialization", "experience", "qualifications", "location", "about", "availability", "success", "patients"];
+    updatable.forEach((k) => { if (body[k] !== undefined) existing[k] = typeof body[k] === "string" ? body[k].trim() : body[k]; });
+
+    if (body.fee !== undefined && body.fee !== "") {
+      const numericFee = Number(body.fee);
+      if (!Number.isFinite(numericFee) || numericFee < 0) {
+        return res.status(400).json({ success: false, message: "Fee must be a valid non-negative number" });
+      }
+      existing.fee = numericFee;
+    }
+
+    if (body.rating !== undefined && body.rating !== "") {
+      const numericRating = Number(body.rating);
+      if (!Number.isFinite(numericRating) || numericRating < 0 || numericRating > 5) {
+        return res.status(400).json({ success: false, message: "Rating must be between 0 and 5" });
+      }
+      existing.rating = numericRating;
+    }
 
     if (body.email && body.email.trim().toLowerCase() !== existing.email) {
       const nextEmail = body.email.trim().toLowerCase();
@@ -304,7 +341,12 @@ export async function updateDoctor(req, res) {
       existing.email = nextEmail;
     }
 
-    if (body.password) existing.password = await bcrypt.hash(String(body.password), 10);
+    if (body.password) {
+      if (String(body.password).length < 6) {
+        return res.status(400).json({ success: false, message: "Password must be at least 6 characters" });
+      }
+      existing.password = await bcrypt.hash(String(body.password), 10);
+    }
 
     await existing.save();
 

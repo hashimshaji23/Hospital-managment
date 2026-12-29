@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { api } from '../../utils/api'
 import { statusBadgeClass, currency } from '../../utils/format'
 import ConfirmModal from '../../components/admin/ConfirmModal'
@@ -150,10 +150,10 @@ const Appointments = () => {
                                             <p>{a.doctorName}</p>
                                             <p className="text-xs text-gray-400">{a.speciality}</p>
                                         </td>
-                                        <td className="py-3 px-4 text-gray-600">{a.date} Â· {a.time}</td>
+                                        <td className="py-3 px-4 text-gray-600">{a.date} · {a.time}</td>
                                         <td className="py-3 px-4 text-gray-600">{currency(a.fees)}</td>
                                         <td className="py-3 px-4 text-gray-600">
-                                            {a.payment?.method} Â· {a.payment?.status}
+                                            {a.payment?.method} · {a.payment?.status}
                                         </td>
                                         <td className="py-3 px-4">
                                             <select

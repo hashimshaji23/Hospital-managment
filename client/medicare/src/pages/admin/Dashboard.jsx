@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../utils/api'
 import StatCard from '../../components/admin/StatCard'
@@ -60,10 +60,10 @@ const Dashboard = () => {
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-                <StatCard icon={CalendarCheck} label="Total Appointments" value={loading ? "â€”" : stats?.total ?? 0} accent="emerald" />
-                <StatCard icon={Wallet} label="Total Revenue" value={loading ? "â€”" : currency(stats?.revenue)} accent="amber" />
-                <StatCard icon={Users} label="Registered Patients" value={loading ? "â€”" : patientCount} accent="blue" />
-                <StatCard icon={Stethoscope} label="Doctors" value={loading ? "â€”" : doctorCount} accent="rose" />
+                <StatCard icon={CalendarCheck} label="Total Appointments" value={loading ? "—" : stats?.total ?? 0} accent="emerald" />
+                <StatCard icon={Wallet} label="Total Revenue" value={loading ? "—" : currency(stats?.revenue)} accent="amber" />
+                <StatCard icon={Users} label="Registered Patients" value={loading ? "—" : patientCount} accent="blue" />
+                <StatCard icon={Stethoscope} label="Doctors" value={loading ? "—" : doctorCount} accent="rose" />
             </div>
 
             <div className="bg-white/70 backdrop-blur-sm rounded-2xl p-5 border border-emerald-100 shadow-sm">
@@ -95,7 +95,7 @@ const Dashboard = () => {
                                     <tr key={a._id} className="border-b border-emerald-50">
                                         <td className="py-3 pr-4 font-medium text-gray-900">{a.patientName}</td>
                                         <td className="py-3 pr-4 text-gray-600">{a.doctorName}</td>
-                                        <td className="py-3 pr-4 text-gray-600">{a.date} Â· {a.time}</td>
+                                        <td className="py-3 pr-4 text-gray-600">{a.date} · {a.time}</td>
                                         <td className="py-3 pr-4 text-gray-600">{currency(a.fees)}</td>
                                         <td className="py-3 pr-4"><span className={statusBadgeClass(a.status)}>{a.status}</span></td>
                                     </tr>

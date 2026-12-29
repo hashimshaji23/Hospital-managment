@@ -16,7 +16,7 @@ const ServiceDetail = () => {
 
   const [selectedDate, setSelectedDate] = useState("")
   const [selectedTime, setSelectedTime] = useState("")
-  const [paymentMethod, setPaymentMethod] = useState("Online")
+  const [paymentMethod, setPaymentMethod] = useState("Cash")
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState("")
   const [submitSuccess, setSubmitSuccess] = useState("")
@@ -26,6 +26,11 @@ const ServiceDetail = () => {
   useEffect(() => {
     let active = true
     setLoading(true)
+    setError("")
+    setSelectedDate("")
+    setSelectedTime("")
+    setSubmitError("")
+    setSubmitSuccess("")
     api.get(`/services/${id}`)
       .then((res) => { if (active) setService(res.data || res.service) })
       .catch((err) => { if (active) setError(err.message || "Service not found") })
@@ -49,23 +54,30 @@ const ServiceDetail = () => {
 
   const slots = service?.slots?.[selectedDate] || []
 
-  const isValid = form.patientName && form.mobile && selectedDate && selectedTime
+  const isAvailable = service?.available !== false
+  const isValid = isAvailable && form.patientName.trim() && form.mobile.trim() && selectedDate && selectedTime
 
   const handleBook = async () => {
     setSubmitError("")
+    setSubmitSuccess("")
     if (!isAuthenticated) { setSubmitError("Please sign in to book."); return }
+    if (!isAvailable) { setSubmitError("This service is currently unavailable for booking."); return }
     if (!isValid) { setSubmitError("Please fill your details and pick a date/time."); return }
+    if (form.age !== "" && (Number(form.age) < 0 || Number(form.age) > 130)) {
+      setSubmitError("Please enter a valid age.")
+      return
+    }
     setSubmitting(true)
     try {
       const token = getToken()
       const res = await api.post("/service-appointments", {
         serviceId: service._id,
         serviceName: service.name,
-        patientName: form.patientName,
-        mobile: form.mobile,
+        patientName: form.patientName.trim(),
+        mobile: form.mobile.trim(),
         age: form.age,
         gender: form.gender,
-        email: form.email,
+        email: form.email.trim(),
         date: selectedDate,
         time: selectedTime,
         amount: service.price,
@@ -131,7 +143,7 @@ const ServiceDetail = () => {
                 value={form.patientName} onChange={(e) => setForm({ ...form, patientName: e.target.value })} />
               <input className={ds.input} placeholder="Mobile number"
                 value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
-              <input className={ds.input} placeholder="Age" type="number"
+              <input className={ds.input} placeholder="Age" type="number" min="0" max="130"
                 value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })} />
               <select className={ds.input} value={form.gender}
                 onChange={(e) => setForm({ ...form, gender: e.target.value })}>
@@ -183,12 +195,17 @@ const ServiceDetail = () => {
               </div>
             </div>
 
+            {!isAvailable && (
+              <p className="text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-sm mb-3">
+                This service is currently unavailable for booking.
+              </p>
+            )}
             {submitError && <p className={ds.errorMessage}>{submitError}</p>}
             {submitSuccess && <p className={ds.successMessage}>{submitSuccess}</p>}
 
             {isAuthenticated ? (
               <button disabled={!isValid || submitting} onClick={handleBook} className={ds.submitButton(isValid, submitting)}>
-                {submitting ? "Booking..." : "Confirm Booking"}
+                {submitting ? "Booking..." : isAvailable ? "Confirm Booking" : "Currently Unavailable"}
               </button>
             ) : (
               <Link

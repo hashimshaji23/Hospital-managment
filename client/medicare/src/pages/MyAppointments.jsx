@@ -10,13 +10,18 @@ const statusBadgeClass = (status) => {
   return bs.statusBadge[key] || bs.statusBadge.default
 }
 
-const AppointmentCard = ({ item, kind, onCancel }) => {
+const AppointmentCard = ({ item, kind, onCancel, canceling }) => {
   const isDoctor = kind === "doctor"
   const name = isDoctor ? item.doctorName : item.serviceName
   const image = isDoctor ? item.doctorImage?.url : item.serviceImage?.url
   const sub = isDoctor ? item.speciality : "Service"
   const time = isDoctor ? item.time : `${item.hour}:${String(item.minute).padStart(2, "0")} ${item.ampm}`
   const fee = isDoctor ? item.fees : item.fees ?? item.payment?.amount
+  const rescheduledTime = item.rescheduledTo?.time
+    ? item.rescheduledTo.time
+    : item.rescheduledTo?.hour !== undefined
+      ? `${item.rescheduledTo.hour}:${String(item.rescheduledTo.minute ?? 0).padStart(2, "0")} ${item.rescheduledTo.ampm || ""}`.trim()
+      : ""
 
   const cancellable = item.status !== "Canceled" && item.status !== "Completed"
 
@@ -48,16 +53,17 @@ const AppointmentCard = ({ item, kind, onCancel }) => {
 
       {item.status === "Rescheduled" && item.rescheduledTo?.date && (
         <p className={cs.rescheduledText}>
-          <span className={cs.rescheduledSpan}>Rescheduled to:</span> {item.rescheduledTo.date}
+          <span className={cs.rescheduledSpan}>Rescheduled to:</span> {item.rescheduledTo.date}{rescheduledTime ? ` · ${rescheduledTime}` : ""}
         </p>
       )}
 
       {cancellable && (
         <button
           onClick={() => onCancel(item._id, kind)}
-          className="mt-4 w-full inline-flex items-center justify-center gap-2 py-2 rounded-full text-sm font-medium border border-rose-200 text-rose-600 hover:bg-rose-50 transition"
+          disabled={canceling}
+          className="mt-4 w-full inline-flex items-center justify-center gap-2 py-2 rounded-full text-sm font-medium border border-rose-200 text-rose-600 hover:bg-rose-50 transition disabled:opacity-50 cursor-pointer"
         >
-          <XCircle className="w-4 h-4" /> Cancel
+          <XCircle className="w-4 h-4" /> {canceling ? "Canceling..." : "Cancel"}
         </button>
       )}
     </div>
@@ -71,6 +77,7 @@ const MyAppointments = () => {
   const [serviceAppointments, setServiceAppointments] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const [cancelingId, setCancelingId] = useState(null)
 
   const load = async () => {
     setLoading(true)
@@ -93,13 +100,17 @@ const MyAppointments = () => {
   useEffect(() => { if (isAuthenticated) load() }, [isAuthenticated])
 
   const handleCancel = async (id, kind) => {
+    setCancelingId(id)
+    setError("")
     try {
       const path = kind === "doctor" ? `/appointments/${id}/cancel` : `/service-appointments/${id}/cancel`
       const token = getToken()
       await api.post(path, {}, { token })
-      load()
+      await load()
     } catch (err) {
       setError(err.message || "Could not cancel appointment")
+    } finally {
+      setCancelingId(null)
     }
   }
 
@@ -132,7 +143,7 @@ const MyAppointments = () => {
         ) : (
           <div className={aps.doctorGrid}>
             {doctorAppointments.map((a) => (
-              <AppointmentCard key={a._id} item={a} kind="doctor" onCancel={handleCancel} />
+              <AppointmentCard key={a._id} item={a} kind="doctor" onCancel={handleCancel} canceling={cancelingId === a._id} />
             ))}
             {!doctorAppointments.length && <p className={aps.emptyStateText}>No doctor appointments yet.</p>}
           </div>
@@ -144,7 +155,7 @@ const MyAppointments = () => {
         ) : (
           <div className={aps.serviceGrid}>
             {serviceAppointments.map((a) => (
-              <AppointmentCard key={a._id} item={a} kind="service" onCancel={handleCancel} />
+              <AppointmentCard key={a._id} item={a} kind="service" onCancel={handleCancel} canceling={cancelingId === a._id} />
             ))}
             {!serviceAppointments.length && <p className={aps.serviceEmptyStateText}>No service appointments yet.</p>}
           </div>

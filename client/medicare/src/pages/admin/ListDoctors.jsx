@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../utils/api'
 import ConfirmModal from '../../components/admin/ConfirmModal'
@@ -108,7 +108,7 @@ const ListDoctors = () => {
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="py-3 px-4 text-gray-600">{d.specialization || "â€”"}</td>
+                                        <td className="py-3 px-4 text-gray-600">{d.specialization || "—"}</td>
                                         <td className="py-3 px-4 text-gray-600">{currency(d.fee)}</td>
                                         <td className="py-3 px-4 text-gray-600">{d.appointmentsTotal ?? 0}</td>
                                         <td className="py-3 px-4">

@@ -4,7 +4,7 @@ const serviceAppointmentSchema = new mongoose.Schema({
     createdBy: {
         type: String,
         default: null,
-        index: true
+        index: true,
     },
 
     patientName: {
@@ -30,9 +30,14 @@ const serviceAppointmentSchema = new mongoose.Schema({
         default: "",
     },
 
+    notes: {
+        type: String,
+        default: "",
+    },
+
     serviceId: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "Service",
+        ref: "service",
         required: true,
     },
 
@@ -120,7 +125,6 @@ const serviceAppointmentSchema = new mongoose.Schema({
             default: {},
         },
     },
-
 }, { timestamps: true });
 
 serviceAppointmentSchema.index({ date: 1, status: 1 });
