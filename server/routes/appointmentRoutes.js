@@ -1,5 +1,5 @@
 import express from "express";
-import requireClerkAuth from "../middleware/clerkAuth.js";
+import { protect, authorize } from "../middleware/authMiddleware.js";
 import doctorAuth from "../middleware/doctorAuth.js";
 import adminOrDoctorAuth from "../middleware/adminOrDoctorAuth.js";
 
@@ -7,21 +7,21 @@ import { cancelAppointment, confirmPayment, creatAppointment, deleteAppointment,
 
 const appointmentRouter = express.Router();
 
-appointmentRouter.get("/", getAppointments);
+appointmentRouter.get("/", protect, authorize("admin"), getAppointments);
 appointmentRouter.get("/confirm", confirmPayment);
-appointmentRouter.get("/stats/summary", getStats);
+appointmentRouter.get("/stats/summary", protect, authorize("admin"), getStats);
 
 
-// Authentic routes
+// Authenticated routes
 
-appointmentRouter.post("/", requireClerkAuth, creatAppointment);
-appointmentRouter.get("/me", requireClerkAuth, getAppointmentsByPatient);
+appointmentRouter.post("/", protect, creatAppointment);
+appointmentRouter.get("/me", protect, getAppointmentsByPatient);
 
 appointmentRouter.get("/doctor/:doctorId/stats", doctorAuth, getDoctorAppointmentStats);
 appointmentRouter.get("/doctor/:doctorId", doctorAuth, getAppointmentsByDoctor);
 
-appointmentRouter.post("/:id/cancel", cancelAppointment);
-appointmentRouter.get("/paitents/count", getRegisterUserCount);
+appointmentRouter.post("/:id/cancel", protect, cancelAppointment);
+appointmentRouter.get("/paitents/count", protect, authorize("admin"), getRegisterUserCount);
 appointmentRouter.put("/:id", adminOrDoctorAuth, updateAppointment);
 appointmentRouter.delete("/:id", adminOrDoctorAuth, deleteAppointment);
 

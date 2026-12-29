@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { appointmentPageStyles as aps, cardStyles as cs, badgeStyles as bs } from '../assets/dummyStyles'
-import { useAuth, SignInButton, useUser } from '@clerk/clerk-react'
+import { useAuth } from '../context/AuthContext'
 import { Calendar, Clock, Users, XCircle } from 'lucide-react'
 import { api } from '../utils/api'
 
@@ -64,8 +65,7 @@ const AppointmentCard = ({ item, kind, onCancel }) => {
 }
 
 const MyAppointments = () => {
-  const { isSignedIn, getToken } = useAuth()
-  const { isLoaded } = useUser()
+  const { isAuthenticated, loading: authLoading, getToken } = useAuth()
 
   const [doctorAppointments, setDoctorAppointments] = useState([])
   const [serviceAppointments, setServiceAppointments] = useState([])
@@ -76,7 +76,7 @@ const MyAppointments = () => {
     setLoading(true)
     setError("")
     try {
-      const token = await getToken()
+      const token = getToken()
       const [docRes, svcRes] = await Promise.all([
         api.get("/appointments/me", { token }),
         api.get("/service-appointments/me", { token }),
@@ -90,12 +90,12 @@ const MyAppointments = () => {
     }
   }
 
-  useEffect(() => { if (isSignedIn) load() }, [isSignedIn])
+  useEffect(() => { if (isAuthenticated) load() }, [isAuthenticated])
 
   const handleCancel = async (id, kind) => {
     try {
       const path = kind === "doctor" ? `/appointments/${id}/cancel` : `/service-appointments/${id}/cancel`
-      const token = await getToken()
+      const token = getToken()
       await api.post(path, {}, { token })
       load()
     } catch (err) {
@@ -103,16 +103,20 @@ const MyAppointments = () => {
     }
   }
 
-  if (!isLoaded) return null
+  if (authLoading) return null
 
-  if (!isSignedIn) {
+  if (!isAuthenticated) {
     return (
       <div className={aps.pageContainer}>
         <div className="max-w-md mx-auto text-center bg-white rounded-2xl p-8 shadow-md mt-10">
           <p className="text-emerald-800 font-medium mb-4">Please sign in to view your appointments.</p>
-          <SignInButton mode="modal">
-            <button className="px-6 py-2.5 rounded-full bg-emerald-600 text-white font-semibold">Sign In</button>
-          </SignInButton>
+          <Link
+            to="/login"
+            state={{ from: "/my-appointments" }}
+            className="inline-flex px-6 py-2.5 rounded-full bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition"
+          >
+            Sign In
+          </Link>
         </div>
       </div>
     )

@@ -1,15 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { serviceDetailStyles as ds } from '../assets/dummyStyles'
-import { useAuth, useUser, SignInButton } from '@clerk/clerk-react'
+import { useAuth } from '../context/AuthContext'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import { api } from '../utils/api'
 
 const ServiceDetail = () => {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { isSignedIn, getToken } = useAuth()
-  const { user } = useUser()
+  const { isAuthenticated, user, getToken } = useAuth()
 
   const [service, setService] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -38,8 +37,9 @@ const ServiceDetail = () => {
     if (user) {
       setForm((f) => ({
         ...f,
-        patientName: f.patientName || user.fullName || "",
-        email: f.email || user.primaryEmailAddress?.emailAddress || "",
+        patientName: f.patientName || user.name || "",
+        email: f.email || user.email || "",
+        mobile: f.mobile || user.phone || "",
       }))
     }
   }, [user])
@@ -53,11 +53,11 @@ const ServiceDetail = () => {
 
   const handleBook = async () => {
     setSubmitError("")
-    if (!isSignedIn) { setSubmitError("Please sign in to book."); return }
+    if (!isAuthenticated) { setSubmitError("Please sign in to book."); return }
     if (!isValid) { setSubmitError("Please fill your details and pick a date/time."); return }
     setSubmitting(true)
     try {
-      const token = await getToken()
+      const token = getToken()
       const res = await api.post("/service-appointments", {
         serviceId: service._id,
         serviceName: service.name,
@@ -186,14 +186,18 @@ const ServiceDetail = () => {
             {submitError && <p className={ds.errorMessage}>{submitError}</p>}
             {submitSuccess && <p className={ds.successMessage}>{submitSuccess}</p>}
 
-            {isSignedIn ? (
+            {isAuthenticated ? (
               <button disabled={!isValid || submitting} onClick={handleBook} className={ds.submitButton(isValid, submitting)}>
                 {submitting ? "Booking..." : "Confirm Booking"}
               </button>
             ) : (
-              <SignInButton mode="modal">
-                <button className={ds.submitButton(true, false)}>Sign in to Book</button>
-              </SignInButton>
+              <Link
+                to="/login"
+                state={{ from: `/services/${id}` }}
+                className={`${ds.submitButton(true, false)} inline-flex items-center justify-center`}
+              >
+                Sign in to Book
+              </Link>
             )}
           </div>
         </div>

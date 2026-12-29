@@ -2,8 +2,13 @@ import React from 'react'
 import { Route, Routes, Navigate } from 'react-router-dom'
 
 import PublicLayout from './components/PublicLayout'
+import ProtectedRoute from './components/ProtectedRoute'
 import ProtectedDoctorRoute from './components/doctor/ProtectedDoctorRoute'
+import AdminLayout from './components/admin/AdminLayout'
 
+import Login from './pages/Login'
+
+// Patient / Public Pages
 import Home from './pages/Home'
 import Doctors from './pages/Doctors'
 import DoctorDetail from './pages/DoctorDetail'
@@ -14,15 +19,32 @@ import Contact from './pages/Contact'
 import AppointmentSuccess from './pages/AppointmentSuccess'
 import AppointmentCancel from './pages/AppointmentCancel'
 
-import DoctorLogin from './pages/doctor/DoctorLogin'
+// Doctor Portal Pages
 import DoctorDashboard from './pages/doctor/DoctorDashboard'
 import DoctorAppointments from './pages/doctor/DoctorAppointments'
 import DoctorProfile from './pages/doctor/DoctorProfile'
 
+// Admin Portal Pages
+import AdminDashboard from './pages/admin/Dashboard'
+import AddDoctor from './pages/admin/AddDoctor'
+import ListDoctors from './pages/admin/ListDoctors'
+import EditDoctor from './pages/admin/EditDoctor'
+import AdminAppointments from './pages/admin/Appointments'
+import ServiceDashboard from './pages/admin/ServiceDashboard'
+import AddService from './pages/admin/AddService'
+import ListServices from './pages/admin/ListServices'
+import EditService from './pages/admin/EditService'
+import ServiceAppointments from './pages/admin/ServiceAppointments'
+
 const App = () => {
   return (
     <Routes>
-      {/* Public site (with Navbar + Footer) */}
+      {/* Unified role-based login for Patient, Doctor, and Admin */}
+      <Route path='/login' element={<Login />} />
+      <Route path='/doctor-login' element={<Navigate to='/login' replace />} />
+      <Route path='/admin-login' element={<Navigate to='/login' replace />} />
+
+      {/* Public & Patient site (with Navbar + Footer) */}
       <Route element={<PublicLayout />}>
         <Route path='/' element={<Home />} />
         <Route path='/doctors' element={<Doctors />} />
@@ -38,12 +60,31 @@ const App = () => {
         <Route path='/service-appointment/cancel' element={<AppointmentCancel />} />
       </Route>
 
-      {/* Doctor portal (own navbar, no site Navbar/Footer) */}
-      <Route path='/doctor-login' element={<DoctorLogin />} />
-      <Route element={<ProtectedDoctorRoute />}>
-        <Route path='/doctor/dashboard' element={<DoctorDashboard />} />
-        <Route path='/doctor/appointments' element={<DoctorAppointments />} />
-        <Route path='/doctor/profile' element={<DoctorProfile />} />
+      {/* Doctor portal (role: doctor) */}
+      <Route element={<ProtectedRoute allowedRoles={["doctor"]} />}>
+        <Route element={<ProtectedDoctorRoute />}>
+          <Route path='/doctor' element={<Navigate to='/doctor/dashboard' replace />} />
+          <Route path='/doctor/dashboard' element={<DoctorDashboard />} />
+          <Route path='/doctor/appointments' element={<DoctorAppointments />} />
+          <Route path='/doctor/profile' element={<DoctorProfile />} />
+        </Route>
+      </Route>
+
+      {/* Admin portal (role: admin) */}
+      <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+        <Route path='/admin' element={<AdminLayout />}>
+          <Route index element={<Navigate to='/admin/dashboard' replace />} />
+          <Route path='dashboard' element={<AdminDashboard />} />
+          <Route path='add-doctor' element={<AddDoctor />} />
+          <Route path='list-doctors' element={<ListDoctors />} />
+          <Route path='doctors/:id/edit' element={<EditDoctor />} />
+          <Route path='appointments' element={<AdminAppointments />} />
+          <Route path='service-dashboard' element={<ServiceDashboard />} />
+          <Route path='add-service' element={<AddService />} />
+          <Route path='list-services' element={<ListServices />} />
+          <Route path='services/:id/edit' element={<EditService />} />
+          <Route path='service-appointments' element={<ServiceAppointments />} />
+        </Route>
       </Route>
 
       {/* Fallback */}

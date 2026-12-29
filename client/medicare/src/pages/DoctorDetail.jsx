@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { doctorDetailStyles as ds } from '../assets/dummyStyles'
-import { useAuth, useUser, SignInButton } from '@clerk/clerk-react'
+import { useAuth } from '../context/AuthContext'
 import {
   ArrowLeft, Star, Heart, Award, Users, MapPin, GraduationCap, Wallet,
   Info, CalendarDays, Clock, CheckCircle, Loader2,
@@ -21,8 +21,7 @@ const formatDateLabel = (dateStr) => {
 const DoctorDetail = () => {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { isSignedIn, getToken } = useAuth()
-  const { user } = useUser()
+  const { isAuthenticated, user, getToken } = useAuth()
 
   const [doctor, setDoctor] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -51,8 +50,9 @@ const DoctorDetail = () => {
     if (user) {
       setForm((f) => ({
         ...f,
-        patientName: f.patientName || user.fullName || "",
-        email: f.email || user.primaryEmailAddress?.emailAddress || "",
+        patientName: f.patientName || user.name || "",
+        email: f.email || user.email || "",
+        mobile: f.mobile || user.phone || "",
       }))
     }
   }, [user])
@@ -72,7 +72,7 @@ const DoctorDetail = () => {
 
   const handleBook = async () => {
     setSubmitError("")
-    if (!isSignedIn) {
+    if (!isAuthenticated) {
       setSubmitError("Please sign in to book an appointment.")
       return
     }
@@ -82,7 +82,7 @@ const DoctorDetail = () => {
     }
     setSubmitting(true)
     try {
-      const token = await getToken()
+      const token = getToken()
       const res = await api.post("/appointments", {
         doctorId: doctor._id || id,
         patientName: form.patientName,
@@ -332,7 +332,7 @@ const DoctorDetail = () => {
 
                   {submitError && <p className="text-rose-600 text-sm mb-2">{submitError}</p>}
 
-                  {isSignedIn ? (
+                  {isAuthenticated ? (
                     <button
                       disabled={!isValid || submitting}
                       onClick={handleBook}
@@ -344,11 +344,13 @@ const DoctorDetail = () => {
                       </span>
                     </button>
                   ) : (
-                    <SignInButton mode="modal">
-                      <button className={`${ds.bookingButton} ${ds.bookingButtonEnabled}`}>
-                        Sign in to Book
-                      </button>
-                    </SignInButton>
+                    <Link
+                      to="/login"
+                      state={{ from: `/doctors/${id}` }}
+                      className={`${ds.bookingButton} ${ds.bookingButtonEnabled} inline-flex items-center justify-center`}
+                    >
+                      Sign in to Book
+                    </Link>
                   )}
                 </div>
               </div>

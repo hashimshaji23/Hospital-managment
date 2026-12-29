@@ -3,7 +3,7 @@ import { navbarStylesDr as ns } from '../../assets/dummyStyles'
 import logoImg from '../../assets/logo.png'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { LayoutDashboard, CalendarCheck, UserCog, LogOut, Menu } from 'lucide-react'
-import { doctorTokenStore, doctorInfoStore } from '../../utils/api'
+import { useAuth } from '../../context/AuthContext'
 
 const links = [
   { name: "Dashboard", path: "/doctor/dashboard", icon: LayoutDashboard },
@@ -14,12 +14,11 @@ const links = [
 const DoctorNavbar = () => {
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
-  const doctor = doctorInfoStore.get()
+  const { user: doctor, logout } = useAuth()
 
   const handleLogout = () => {
-    doctorTokenStore.clear()
-    doctorInfoStore.clear()
-    navigate("/doctor-login")
+    logout()
+    navigate("/login")
   }
 
   return (

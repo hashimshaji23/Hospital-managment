@@ -84,9 +84,9 @@ const Footer = () => {
                 </Link>
               </li>
               <li className={fs.linkItem}>
-                <Link to="/doctor-login" className={fs.serviceLink}>
+                <Link to="/login" className={fs.serviceLink}>
                   <span className={fs.serviceIcon} />
-                  Doctor Login
+                  Portal Login
                 </Link>
               </li>
               <li className={fs.linkItem}>

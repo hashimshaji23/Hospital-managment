@@ -1,14 +1,18 @@
-// This file connects URLs (routes) to the functions in authController.js
+// Unified authentication routes for Patients, Doctors, and Admins
 
 import express from "express";
-import { registerUser, loginUser } from "../controllers/authController.js";
+import { registerUser, loginUser, getCurrentUser } from "../controllers/authController.js";
+import { protect } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-// when someone sends POST request to /api/auth/register -> run registerUser
+// POST /api/auth/register -> register a new patient account
 router.post("/register", registerUser);
 
-// when someone sends POST request to /api/auth/login -> run loginUser
+// POST /api/auth/login -> unified login for patient, doctor, and admin
 router.post("/login", loginUser);
+
+// GET /api/auth/me -> get current authenticated user profile & role
+router.get("/me", protect, getCurrentUser);
 
 export default router;

@@ -14,6 +14,8 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: true,
     unique: true, // no two users can have the same email
+    lowercase: true,
+    trim: true,
   },
   password: {
     type: String,

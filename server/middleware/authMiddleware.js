@@ -1,41 +1,47 @@
 // Middleware = a function that runs BEFORE the actual route handler.
-// This one checks: "Does the user have a valid login token?"
+// Checks unified JWT tokens for all roles: admin, doctor, patient, staff.
 
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import Doctor from "../models/Doctor.js";
 
-// Step 1: check if the user sent a valid token (are they logged in?)
+// Step 1: check if the user sent a valid JWT token (are they logged in?)
 async function protect(req, res, next) {
-  // The token is normally sent like this in the request header:
-  // Authorization: Bearer <token>
   const authHeader = req.headers.authorization;
 
-  if (!authHeader || !authHeader.startsWith("Bearer")) {
-    res.status(401).json({ message: "No token provided. Please login." });
-    return;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ message: "No token provided. Please login." });
   }
 
   try {
-    // authHeader looks like "Bearer abc123", we only want "abc123"
     const token = authHeader.split(" ")[1];
-
-    // this checks if the token is valid and not expired
     const decodedData = jwt.verify(token, process.env.JWT_SECRET);
 
-    // find the user in the database using the id stored in the token
-    const user = await User.findById(decodedData.id);
-
-    if (!user) {
-      res.status(401).json({ message: "User not found." });
-      return;
+    if (decodedData.role === "doctor") {
+      const doctor = await Doctor.findById(decodedData.id).select("-password");
+      if (doctor) {
+        req.doctor = doctor;
+        req.user = {
+          _id: doctor._id,
+          id: doctor._id.toString(),
+          name: doctor.name,
+          email: doctor.email,
+          role: "doctor",
+        };
+        return next();
+      }
     }
 
-    // attach the user to the request so the next function can use it
-    req.user = user;
+    const user = await User.findById(decodedData.id).select("-password");
+    if (!user) {
+      return res.status(401).json({ message: "User not found." });
+    }
 
-    next(); // move on to the actual route
+    req.user = user;
+    if (user.role === "admin") req.isAdmin = true;
+    return next();
   } catch (error) {
-    res.status(401).json({ message: "Invalid or expired token." });
+    return res.status(401).json({ message: "Invalid or expired token." });
   }
 }
 
@@ -43,11 +49,10 @@ async function protect(req, res, next) {
 // Example usage: authorize("admin", "doctor")
 function authorize(...allowedRoles) {
   return function (req, res, next) {
-    if (!allowedRoles.includes(req.user.role)) {
-      res.status(403).json({ message: "You do not have permission to do this." });
-      return;
+    if (!req.user || !allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({ message: "You do not have permission to do this." });
     }
-    next();
+    return next();
   };
 }
 

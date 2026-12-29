@@ -4,7 +4,6 @@ import express from "express";
 import connection from "./config/db.js";
 import cors from "cors";
 
-import { clerkMiddleware } from '@clerk/express'
 import authRoutes from "./routes/authRoutes.js";
 import patientRoutes from "./routes/patientRoutes.js";
 import doctorRoutes from "./routes/doctorRoutes.js";
@@ -27,7 +26,6 @@ app.use(
 );
 
 app.use(express.json()); // allows us to read JSON data sent in requests
-app.use(clerkMiddleware()); // attaches clerk authentication context to all requests
 
 // routes - any request starting with these paths goes to the matching file
 app.use("/api/auth", authRoutes);

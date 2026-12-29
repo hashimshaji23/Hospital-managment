@@ -2,31 +2,51 @@ const rawUrl = (import.meta.env.VITE_API_URL || "http://localhost:3001/api").tri
 const cleanUrl = rawUrl.endsWith("/") ? rawUrl.slice(0, -1) : rawUrl;
 const BASE_URL = cleanUrl.endsWith("/api") ? cleanUrl : `${cleanUrl}/api`;
 
-export const doctorTokenStore = {
-  get: () => localStorage.getItem("doctorToken"),
-  set: (t) => localStorage.setItem("doctorToken", t),
-  clear: () => localStorage.removeItem("doctorToken"),
+const TOKEN_KEY = "authToken";
+const USER_KEY = "authUser";
+
+export const authTokenStore = {
+  get: () => localStorage.getItem(TOKEN_KEY),
+  set: (t) => localStorage.setItem(TOKEN_KEY, t),
+  clear: () => localStorage.removeItem(TOKEN_KEY),
 };
 
-export const doctorInfoStore = {
+export const authUserStore = {
   get: () => {
     try {
-      return JSON.parse(localStorage.getItem("doctorInfo") || "null");
+      return JSON.parse(localStorage.getItem(USER_KEY) || "null");
     } catch {
       return null;
     }
   },
-  set: (info) => localStorage.setItem("doctorInfo", JSON.stringify(info)),
-  clear: () => localStorage.removeItem("doctorInfo"),
+  set: (info) => localStorage.setItem(USER_KEY, JSON.stringify(info)),
+  clear: () => localStorage.removeItem(USER_KEY),
 };
 
-async function request(path, { method = "GET", body, token, isForm = false } = {}) {
+// Backwards-compatible aliases pointing to the unified session store
+export const doctorTokenStore = authTokenStore;
+export const doctorInfoStore = {
+  get: authUserStore.get,
+  set: (info) => {
+    const prev = authUserStore.get() || {};
+    authUserStore.set({
+      ...prev,
+      ...info,
+      role: info?.role || prev.role || "doctor",
+      id: info?.id || info?._id || prev.id,
+      _id: info?._id || info?.id || prev._id,
+    });
+  },
+  clear: authUserStore.clear,
+};
+
+async function request(path, { method = "GET", body, token, isForm = false, skipAuth = false } = {}) {
   const headers = {};
   if (!isForm) headers["Content-Type"] = "application/json";
 
-  const doctorToken = doctorTokenStore.get();
-  const usedDoctorToken = !token && !!doctorToken;
-  const authToken = token || doctorToken;
+  const storedToken = authTokenStore.get();
+  const usedStoredToken = !skipAuth && !token && !!storedToken;
+  const authToken = skipAuth ? null : (token || storedToken);
   if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
 
   let res;
@@ -47,9 +67,9 @@ async function request(path, { method = "GET", body, token, isForm = false } = {
     data = null;
   }
 
-  if (res.status === 401 && usedDoctorToken) {
-    doctorTokenStore.clear();
-    doctorInfoStore.clear();
+  if (res.status === 401 && usedStoredToken) {
+    authTokenStore.clear();
+    authUserStore.clear();
   }
 
   if (!res.ok) {

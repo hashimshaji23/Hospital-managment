@@ -1,11 +1,12 @@
 import React from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
-import { doctorTokenStore } from '../../utils/api'
+import { useAuth } from '../../context/AuthContext'
 import DoctorNavbar from './DoctorNavbar'
 
 const ProtectedDoctorRoute = () => {
-  const token = doctorTokenStore.get()
-  if (!token) return <Navigate to="/doctor-login" replace />
+  const { isAuthenticated, isDoctor, loading } = useAuth()
+  if (loading) return null
+  if (!isAuthenticated || !isDoctor) return <Navigate to="/login" replace />
   return (
     <>
       <DoctorNavbar />

@@ -1,6 +1,10 @@
+import bcrypt from "bcrypt";
 import Doctor from "../models/Doctor.js";
+import User from "../models/User.js";
 import { uploadToCloudinary, deleteFromCloudinary } from "../utils/cloudinary.js";
 import JWT from 'jsonwebtoken';
+
+const isBcryptHash = (value) => typeof value === "string" && /^\$2[aby]\$\d{2}\$/.test(value);
 
 const parseTimeToMinutes = (t = "") => {
   const [time = "0:00", ampm = ""] = (t || "").split(" ");
@@ -68,11 +72,15 @@ export async function createDoctor(req, res) {
       })
     }
 
-    const emailLc = (body.email || "").toLowerCase();
-    if (await Doctor.findOne({ email: emailLc })) {
+    const emailLc = (body.email || "").trim().toLowerCase();
+    const [existingDoctor, existingUser] = await Promise.all([
+      Doctor.findOne({ email: emailLc }),
+      User.findOne({ email: emailLc }),
+    ]);
+    if (existingDoctor || existingUser) {
       return res.status(409).json({
         success: false,
-        message: "Email alredy in use"
+        message: "Email already in use"
       })
     }
 
@@ -84,10 +92,11 @@ export async function createDoctor(req, res) {
       imagePublicId = uploded?.public_id || uploded?.public_id || imagePublicId;
     }
 
+    const hashedPassword = await bcrypt.hash(String(body.password), 10);
     const schedule = parseScheduleInput(body.schedule);
     const doc = new Doctor({
       email: emailLc,
-      password: body.password,
+      password: hashedPassword,
       name: body.name,
       specialization: body.specialization || "",
       imageUrl,
@@ -283,13 +292,19 @@ export async function updateDoctor(req, res) {
     const updatable = ["name", "specialization", "experience", "qualifications", "location", "about", "fee", "availability", "success", "patients", "rating"];
     updatable.forEach((k) => { if (body[k] !== undefined) existing[k] = body[k]; });
 
-    if (body.email && body.email !== existing.email) {
-      const other = await Doctor.findOne({ email: body.email.toLowerCase() });
-      if (other && other._id.toString() !== id) return res.status(409).json({ success: false, message: "Email already in use" });
-      existing.email = body.email.toLowerCase();
+    if (body.email && body.email.trim().toLowerCase() !== existing.email) {
+      const nextEmail = body.email.trim().toLowerCase();
+      const [otherDoctor, otherUser] = await Promise.all([
+        Doctor.findOne({ email: nextEmail }),
+        User.findOne({ email: nextEmail }),
+      ]);
+      if ((otherDoctor && otherDoctor._id.toString() !== id) || otherUser) {
+        return res.status(409).json({ success: false, message: "Email already in use" });
+      }
+      existing.email = nextEmail;
     }
 
-    if (body.password) existing.password = body.password;
+    if (body.password) existing.password = await bcrypt.hash(String(body.password), 10);
 
     await existing.save();
 
@@ -379,13 +394,25 @@ export async function doctorLogin(req, res) {
       message: "Email and password are reqired"
     });
 
-    const doc = await Doctor.findOne({ email: email.toLowerCase() }).select("+password");
+    const doc = await Doctor.findOne({ email: email.trim().toLowerCase() }).select("+password");
     if (!doc) return res.status(401).json({
       success: false,
       message: "Invalid credentials"
     });
 
-    if (doc.password !== password) return res.status(401).json({
+    let matched = false;
+    if (isBcryptHash(doc.password)) {
+      matched = await bcrypt.compare(password, doc.password);
+    } else if (doc.password === password) {
+      matched = true;
+      try {
+        doc.password = await bcrypt.hash(String(password), 10);
+        await doc.save();
+      } catch (e) {
+        console.warn("Could not upgrade legacy doctor password hash:", e?.message || e);
+      }
+    }
+    if (!matched) return res.status(401).json({
       success: false,
       message: "Invalid credentials"
     });

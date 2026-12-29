@@ -3,7 +3,7 @@ import Appointment from "../models/Appointment.js";
 import Doctor from "../models/Doctor.js";
 import dotenv from 'dotenv'
 
-import { getAuth, clerkClient } from "@clerk/express";
+import User from "../models/User.js";
 dotenv.config();
 
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
@@ -28,22 +28,9 @@ const buildFrontendBase = (req) => {
     return null;
 };
 
-// this function will get the user from clerk and return the user details
-function resolveClerkUserId(req) {
-    try {
-        if (typeof req.auth === "function") {
-            const authObj = req.auth();
-            if (authObj?.userId) return authObj.userId;
-        }
-        if (req.auth && typeof req.auth === "object" && req.auth.userId) {
-            return req.auth.userId;
-        }
-        const serverAuth = getAuth ? getAuth(req) : null;
-        if (serverAuth?.userId) return serverAuth.userId;
-        return req.user?.id || req.user?.userId || null;
-    } catch (e) {
-        return null;
-    }
+// Resolve authenticated user ID from unified JWT middleware (req.user)
+function resolveUserId(req) {
+    return req.user?.id || (req.user?._id ? req.user._id.toString() : null) || null;
 }
 
 // To getAppointments
@@ -88,9 +75,9 @@ export const getAppointments = async (req, res) => {
 // to getAppointments by patient
 export const getAppointmentsByPatient = async (req, res) => {
     try {
-        const queryCreatedBy = req.query.createdBy || null;
-        const clerkUserId = resolveClerkUserId(req);
-        const resolvedCreatedBy = queryCreatedBy || clerkUserId || null;
+        const queryCreatedBy = req.isAdmin ? (req.query.createdBy || null) : null;
+        const userId = resolveUserId(req);
+        const resolvedCreatedBy = queryCreatedBy || userId || null;
 
         console.log('resolvedCreatedBy (query or req.auth.userId):', resolvedCreatedBy);
 
@@ -142,7 +129,7 @@ export const creatAppointment = async (req, res) => {
             doctorImagePublicId: doctorImagePublicIdFromBody,
         } = req.body || {};
 
-        const clerkUserId = resolveClerkUserId(req);
+        const clerkUserId = resolveUserId(req);
         if (!clerkUserId) return res.status(401).json({
             success: false,
             message: "Authentication is required"
@@ -489,6 +476,15 @@ export const cancelAppointment = async (req, res) => {
             success: false,
             message: "Appointment not found"
         });
+        const userId = resolveUserId(req);
+        const isOwner = userId && appt.createdBy && String(appt.createdBy) === String(userId);
+        const isDoctorOwner = req.doctor && String(appt.doctorId) === String(req.doctor._id || req.doctor.id);
+        if (!req.isAdmin && !isOwner && !isDoctorOwner) {
+            return res.status(403).json({
+                success: false,
+                message: "Not authorized to cancel this appointment"
+            });
+        }
         appt.status = "Canceled";
         await appt.save();
         return res.json({ success: true, appointment: appt });
@@ -611,7 +607,7 @@ export const getAppointmentsByDoctor = async (req, res) => {
 // to get registered user count
 export async function getRegisterUserCount(req, res) {
     try {
-        const totalUsers = await clerkClient.users.getCount();
+        const totalUsers = await User.countDocuments({ role: "patient" });
         return res.json({ success: true, totalUsers });
     } catch (err) {
         console.error("getRegisterUserCount Error:", err);

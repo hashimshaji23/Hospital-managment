@@ -10,7 +10,7 @@ import {
   doctorLogin,
   toggleAvilability,
 } from "../controllers/doctorController.js";
-// import { authorize } from "../middleware/authMiddleware.js";
+import { protect, authorize } from "../middleware/authMiddleware.js";
 import adminOrDoctorAuth from "../middleware/adminOrDoctorAuth.js";
 
 import os from "os";
@@ -25,10 +25,9 @@ router.post("/login", doctorLogin)
 router.get("/:id", getDoctorById);
 
 // only admin can add, update, or delete doctors
-router.post("/", upload.single("image"), createDoctor)
-// router.post("/", protect, authorize("admin"), doctorLogin);
+router.post("/", protect, authorize("admin"), upload.single("image"), createDoctor)
 router.post("/:id/toggle-availability", adminOrDoctorAuth, toggleAvilability)
 router.put("/:id", adminOrDoctorAuth, upload.single("image"), updateDoctor);
-router.delete("/:id", deleteDoctor);
+router.delete("/:id", protect, authorize("admin"), deleteDoctor);
 
 export default router;

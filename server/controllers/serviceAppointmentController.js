@@ -1,7 +1,6 @@
 import ServiceAppointment from "../models/serviceAppointment.js";
 import Service from "../models/Service.js";
 import Stripe from "stripe";
-import { getAuth } from "@clerk/express";
 import appointmentRouter from "../routes/appointmentRoutes.js";
 
 const stripeKey = process.env.STRIPE_SECRET_KEY || null;
@@ -46,21 +45,8 @@ const buildFrontendBase = (req) => {
     return origin ? origin.replace(/\/$/, "") : null;
 };
 
-function resolveClerkUserId(req) {
-    try {
-        if (typeof req.auth === "function") {
-            const authObj = req.auth();
-            if (authObj?.userId) return authObj.userId;
-        }
-        if (req.auth && typeof req.auth === "object" && req.auth.userId) {
-            return req.auth.userId;
-        }
-        const serverAuth = getAuth ? getAuth(req) : null;
-        if (serverAuth?.userId) return serverAuth.userId;
-        return req.user?.id || req.user?.userId || null;
-    } catch (e) {
-        return null;
-    }
+function resolveUserId(req) {
+    return req.user?.id || (req.user?._id ? req.user._id.toString() : null) || null;
 }
 
 // To create a service Appointment 
@@ -68,7 +54,7 @@ function resolveClerkUserId(req) {
 export const createServiceAppointment = async (req, res) => {
     try {
         const body = req.body || {}
-        const clerkUsedId = resolveClerkUserId(req);
+        const clerkUsedId = resolveUserId(req);
         if (!clerkUsedId) return res.status(401).json({
             success: false,
             message: "Authenticatioin is required to create a service appointment"
@@ -360,6 +346,14 @@ export const getServiceAppointmentById = async (req, res) => {
             success: false,
             message: "Not found the appointment"
         });
+        const userId = resolveUserId(req);
+        const isOwner = userId && appt.createdBy && String(appt.createdBy) === String(userId);
+        if (!req.isAdmin && !isOwner) {
+            return res.status(403).json({
+                success: false,
+                message: "Not authorized to view this appointment"
+            });
+        }
 
         return res.json({ success: true, data: appt });
 
@@ -439,6 +433,11 @@ export const cancelServiceAppointment = async (req, res) => {
 
         // cancelServiceAppointment
         if (!appt) return res.status(404).json({ success: false, message: "Not found" });
+        const userId = resolveUserId(req);
+        const isOwner = userId && appt.createdBy && String(appt.createdBy) === String(userId);
+        if (!req.isAdmin && !isOwner) {
+            return res.status(403).json({ success: false, message: "Not authorized to cancel this appointment" });
+        }
         if (appt.status === "Completed") return res.status(400).json({ success: false, message: "Cannot cancel a completed appointment" });
 
         appt.status = "Canceled";
@@ -487,9 +486,9 @@ export const getServiceAppointmentStats = async (req, res) => {
 
 export const getServiceAppointmentByPatient = async (req, res) => {
     try {
-        const clerkUserId = resolveClerkUserId(req);
+        const clerkUserId = resolveUserId(req);
         const { createdBy, mobile } = req.query;
-        const resolvedCreatedBy = createdBy || clerkUserId || null;
+        const resolvedCreatedBy = (req.isAdmin ? createdBy : null) || clerkUserId || null;
         if (!resolvedCreatedBy && !mobile) return res.json({
             success: true,
             data: []
