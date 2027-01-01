@@ -4,6 +4,7 @@ import { serviceDetailStyles as ds } from '../assets/dummyStyles'
 import { useAuth } from '../context/AuthContext'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import { api } from '../utils/api'
+import { launchRazorpayCheckout } from '../utils/razorpay'
 import {
   sanitizePhoneInput,
   validateBookingField,
@@ -107,7 +108,22 @@ const ServiceDetail = () => {
         paymentMethod,
       }, { token })
 
-      if (res.checkoutUrl) {
+      if (res.razorpayOrder && res.keyId && res.appointment?._id) {
+        await launchRazorpayCheckout({
+          kind: "service",
+          recordId: res.appointment._id,
+          keyId: res.keyId,
+          razorpayOrder: res.razorpayOrder,
+          description: `Service: ${service.name}`,
+          prefill: {
+            name: form.patientName.trim(),
+            email: form.email.trim(),
+            contact: form.mobile.trim(),
+          },
+        })
+        setSubmitSuccess("Payment verified & service booked! Redirecting...")
+        setTimeout(() => navigate("/my-appointments"), 1200)
+      } else if (res.checkoutUrl) {
         window.location.href = res.checkoutUrl
       } else {
         setSubmitSuccess("Appointment booked! Redirecting...")

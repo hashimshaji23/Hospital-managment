@@ -7,6 +7,7 @@ import {
   Info, CalendarDays, Clock, CheckCircle, Loader2,
 } from 'lucide-react'
 import { api } from '../utils/api'
+import { launchRazorpayCheckout } from '../utils/razorpay'
 import {
   sanitizePhoneInput,
   validateBookingField,
@@ -127,7 +128,21 @@ const DoctorDetail = () => {
         paymentMethod,
       }, { token })
 
-      if (res.checkoutUrl) {
+      if (res.razorpayOrder && res.keyId && res.appointment?._id) {
+        await launchRazorpayCheckout({
+          kind: "appointment",
+          recordId: res.appointment._id,
+          keyId: res.keyId,
+          razorpayOrder: res.razorpayOrder,
+          description: `Appointment with ${doctor.name}`,
+          prefill: {
+            name: form.patientName.trim(),
+            email: form.email.trim(),
+            contact: form.mobile.trim(),
+          },
+        })
+        navigate("/my-appointments", { state: { booked: true, paid: true } })
+      } else if (res.checkoutUrl) {
         window.location.href = res.checkoutUrl
       } else {
         navigate("/my-appointments", { state: { booked: true } })

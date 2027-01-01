@@ -3,6 +3,11 @@ import Stripe from "stripe";
 import ServiceAppointment from "../models/serviceAppointment.js";
 import Service from "../models/Service.js";
 import { validateBookingDetails } from "../utils/validation.js";
+import {
+    createRazorpayOrder,
+    getRazorpayKeys,
+    isRazorpayConfigured,
+} from "../utils/razorpay.js";
 
 const stripeKey = process.env.STRIPE_SECRET_KEY || null;
 const stripe = stripeKey ? new Stripe(stripeKey, { apiVersion: "2023-10-16" }) : null;
@@ -201,57 +206,30 @@ export const createServiceAppointment = async (req, res) => {
             return res.status(201).json({ success: true, appointment: created, checkoutUrl: null });
         }
 
-        // Online booking (Stripe)
-        if (!stripe) {
+        // Online booking (Razorpay)
+        if (!isRazorpayConfigured()) {
             return res.status(400).json({
                 success: false,
-                message: "Online payment is not configured on the server yet. Please choose Cash payment.",
+                message: "Online payment (Razorpay) is not configured on the server yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to server/.env, or choose Cash payment.",
             });
         }
 
-        const frontendBase = buildFrontendBase(req);
-        if (!frontendBase) {
-            return res.status(500).json({
-                success: false,
-                message: "Frontend base URL not available. Set FRONTEND_URL or provide Origin header.",
-            });
-        }
-
-        const successUrl = `${frontendBase}/service-appointment/success?session_id={CHECKOUT_SESSION_ID}`;
-        const cancelUrl = `${frontendBase}/service-appointment/cancel`;
-
-        let session;
+        let razorpayOrder;
         try {
-            session = await stripe.checkout.sessions.create({
-                payment_method_types: ["card"],
-                mode: "payment",
-                customer_email: email ? String(email).trim() : undefined,
-                line_items: [
-                    {
-                        price_data: {
-                            currency: "inr",
-                            product_data: {
-                                name: `Service: ${resolvedServiceName.slice(0, 60)}`,
-                                description: `Appointment on ${base.date} ${base.hour}:${String(base.minute).padStart(2, "0")} ${base.ampm}`,
-                            },
-                            unit_amount: Math.round(numericAmount * 100),
-                        },
-                        quantity: 1,
-                    },
-                ],
-                success_url: successUrl,
-                cancel_url: cancelUrl,
-                metadata: {
+            razorpayOrder = await createRazorpayOrder({
+                amountInInr: numericAmount,
+                receipt: `svc_${Date.now()}`,
+                notes: {
+                    kind: "service",
                     serviceId: String(serviceId),
-                    serviceName: resolvedServiceName.slice(0, 200),
+                    serviceName: resolvedServiceName.slice(0, 120),
                     patientName: base.patientName,
                     mobile: base.mobile,
-                    userId: base.createdBy || "",
                 },
             });
-        } catch (stripeErr) {
-            console.error("Stripe create session error:", stripeErr);
-            const message = stripeErr?.raw?.message || stripeErr?.message || "Stripe error";
+        } catch (rzpErr) {
+            console.error("Razorpay create order error:", rzpErr);
+            const message = rzpErr?.error?.description || rzpErr?.message || "Payment gateway error";
             return res.status(502).json({ success: false, message: `Payment provider error: ${message}` });
         }
 
@@ -262,10 +240,16 @@ export const createServiceAppointment = async (req, res) => {
                 method: "Online",
                 status: "Pending",
                 amount: numericAmount,
-                sessionId: session.id || "",
+                sessionId: razorpayOrder.id,
             },
         });
-        return res.status(201).json({ success: true, appointment: created, checkoutUrl: session.url || null });
+        return res.status(201).json({
+            success: true,
+            appointment: created,
+            razorpayOrder,
+            keyId: getRazorpayKeys().keyId,
+            checkoutUrl: null,
+        });
     } catch (err) {
         console.error("createServiceAppointment unexpected:", err);
         return res.status(500).json({ success: false, message: err.message || "Server error" });

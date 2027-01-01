@@ -80,13 +80,13 @@ export const bannerStyles = {
   // Banner container styles
   bannerContainer: "relative w-full max-w-7xl mx-auto my-12 px-4",
   
-  // Main container with animated border
-  mainContainer: "relative rounded-3xl shadow-2xl overflow-hidden group",
+  // Main container with simple clean border
+  mainContainer: "relative rounded-3xl bg-white border border-emerald-200 shadow-lg overflow-hidden",
   
-  // Border outline styles
-  borderOutline: "absolute inset-0 rounded-3xl p-[3px] pointer-events-none",
-  outerAnimatedBand: "absolute inset-0 rounded-3xl bg-linear-to-r from-green-400 via-emerald-500 to-green-400 animate-[spin_3s_linear_infinite] opacity-80",
-  innerWhiteBorder: "absolute inset-0.5 rounded-3xl bg-white",
+  // Border outline styles (unused - kept simple)
+  borderOutline: "hidden",
+  outerAnimatedBand: "hidden",
+  innerWhiteBorder: "hidden",
   
   // Content container
   contentContainer: "relative z-20 p-6 sm:p-8 md:p-10 lg:p-12",
@@ -602,8 +602,8 @@ export const navbarStyles = {
   navbarHidden: "-translate-y-full",
   navbarVisible: "translate-y-0",
   
-  // Border animation
-  navbarBorder: "navbar-border",
+  // Static top accent line
+  navbarBorder: "h-[2px] w-full bg-emerald-500",
   
   // Content wrapper
   contentWrapper: "max-w-7xl font-[pacifico] md:px-2 mx-auto px-4 sm:px-6 lg:px-8",
@@ -670,7 +670,6 @@ export const navbarStyles = {
       animation: borderFlow 6s ease infinite;
     }
     .nav-item {
-      animation: slideIn 0.45s ease-out forwards;
       position: relative;
     }
     .nav-item.active {
@@ -688,7 +687,6 @@ export const navbarStyles = {
       height: 6px;
       background: #10b981;
       border-radius: 9999px;
-      animation: pulse 2s infinite;
     }
     @keyframes pulse {
       0%,
@@ -727,7 +725,7 @@ export const navbarStyles = {
       box-shadow: 0 8px 24px rgba(16,185,129,0.12);
     }
     .btn-login {
-      animation: glow 2.2s ease-in-out infinite;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.18);
     }
     @keyframes glow {
       0%,

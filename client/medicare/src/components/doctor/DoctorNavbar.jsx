@@ -2,12 +2,13 @@ import React, { useState } from 'react'
 import { navbarStylesDr as ns } from '../../assets/dummyStyles'
 import logoImg from '../../assets/logo.png'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, CalendarCheck, UserCog, LogOut, Menu } from 'lucide-react'
+import { LayoutDashboard, CalendarCheck, UserCog, LogOut, Menu, FileText } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 
 const links = [
   { name: "Dashboard", path: "/doctor/dashboard", icon: LayoutDashboard },
   { name: "Appointments", path: "/doctor/appointments", icon: CalendarCheck },
+  { name: "Prescriptions", path: "/doctor/prescriptions", icon: FileText },
   { name: "Profile", path: "/doctor/profile", icon: UserCog },
 ]
 

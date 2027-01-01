@@ -18,6 +18,13 @@ const doctorSchema = new mongoose.Schema({
 
   specialization: { type: String, default: "" },
 
+  department: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Department",
+    default: null,
+    index: true,
+  },
+
   imageUrl: { type: String, default: null },
   imagePublicId: { type: String, default: null },
 

@@ -13,10 +13,14 @@ import {
   CalendarCheck,
   LogOut,
   Shield,
+  Building2,
+  Pill,
+  ShoppingBag,
 } from 'lucide-react'
 
 const adminNavLinks = [
   { name: "Dashboard", path: "/admin/dashboard", icon: LayoutDashboard },
+  { name: "Departments", path: "/admin/departments", icon: Building2 },
   { name: "Add Doctor", path: "/admin/add-doctor", icon: UserPlus },
   { name: "List Doctors", path: "/admin/list-doctors", icon: Users },
   { name: "Appointments", path: "/admin/appointments", icon: Calendar },
@@ -24,6 +28,8 @@ const adminNavLinks = [
   { name: "Add Service", path: "/admin/add-service", icon: PlusSquare },
   { name: "List Services", path: "/admin/list-services", icon: ListChecks },
   { name: "Service Appointments", path: "/admin/service-appointments", icon: CalendarCheck },
+  { name: "Pharmacy", path: "/admin/pharmacy", icon: Pill },
+  { name: "Pharmacy Orders", path: "/admin/pharmacy-orders", icon: ShoppingBag },
 ]
 
 const AdminNavbar = () => {

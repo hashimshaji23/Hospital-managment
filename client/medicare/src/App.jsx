@@ -12,8 +12,11 @@ import Login from './pages/Login'
 import Home from './pages/Home'
 import Doctors from './pages/Doctors'
 import DoctorDetail from './pages/DoctorDetail'
+import Departments from './pages/Departments'
+import DepartmentDetail from './pages/DepartmentDetail'
 import Services from './pages/Services'
 import ServiceDetail from './pages/ServiceDetail'
+import Pharmacy from './pages/Pharmacy'
 import MyAppointments from './pages/MyAppointments'
 import Contact from './pages/Contact'
 import AppointmentSuccess from './pages/AppointmentSuccess'
@@ -22,6 +25,7 @@ import AppointmentCancel from './pages/AppointmentCancel'
 // Doctor Portal Pages
 import DoctorDashboard from './pages/doctor/DoctorDashboard'
 import DoctorAppointments from './pages/doctor/DoctorAppointments'
+import DoctorPrescriptions from './pages/doctor/DoctorPrescriptions'
 import DoctorProfile from './pages/doctor/DoctorProfile'
 
 // Admin Portal Pages
@@ -35,6 +39,9 @@ import AddService from './pages/admin/AddService'
 import ListServices from './pages/admin/ListServices'
 import EditService from './pages/admin/EditService'
 import ServiceAppointments from './pages/admin/ServiceAppointments'
+import AdminDepartments from './pages/admin/Departments'
+import AdminPharmacy from './pages/admin/Pharmacy'
+import AdminPharmacyOrders from './pages/admin/PharmacyOrders'
 
 const App = () => {
   return (
@@ -49,8 +56,11 @@ const App = () => {
         <Route path='/' element={<Home />} />
         <Route path='/doctors' element={<Doctors />} />
         <Route path='/doctors/:id' element={<DoctorDetail />} />
+        <Route path='/departments' element={<Departments />} />
+        <Route path='/departments/:id' element={<DepartmentDetail />} />
         <Route path='/services' element={<Services />} />
         <Route path='/services/:id' element={<ServiceDetail />} />
+        <Route path='/pharmacy' element={<Pharmacy />} />
         <Route path='/my-appointments' element={<MyAppointments />} />
         <Route path='/contact' element={<Contact />} />
 
@@ -66,6 +76,7 @@ const App = () => {
           <Route path='/doctor' element={<Navigate to='/doctor/dashboard' replace />} />
           <Route path='/doctor/dashboard' element={<DoctorDashboard />} />
           <Route path='/doctor/appointments' element={<DoctorAppointments />} />
+          <Route path='/doctor/prescriptions' element={<DoctorPrescriptions />} />
           <Route path='/doctor/profile' element={<DoctorProfile />} />
         </Route>
       </Route>
@@ -84,6 +95,9 @@ const App = () => {
           <Route path='list-services' element={<ListServices />} />
           <Route path='services/:id/edit' element={<EditService />} />
           <Route path='service-appointments' element={<ServiceAppointments />} />
+          <Route path='departments' element={<AdminDepartments />} />
+          <Route path='pharmacy' element={<AdminPharmacy />} />
+          <Route path='pharmacy-orders' element={<AdminPharmacyOrders />} />
         </Route>
       </Route>
 

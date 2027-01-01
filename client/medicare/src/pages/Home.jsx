@@ -38,10 +38,6 @@ const Home = () => {
       {/* Banner */}
       <section className={bs.bannerContainer}>
         <div className={bs.mainContainer}>
-          <div className={bs.borderOutline}>
-            <div className={bs.outerAnimatedBand} />
-            <div className={bs.innerWhiteBorder} />
-          </div>
           <div className={bs.contentContainer}>
             <div className={bs.flexContainer}>
               <div className={bs.leftContent}>
@@ -82,7 +78,6 @@ const Home = () => {
 
                 <div className={bs.ctaButtonsContainer}>
                   <button onClick={() => navigate("/doctors")} className={bs.bookButton}>
-                    <span className={bs.bookButtonOverlay} />
                     <span className={bs.bookButtonContent}>
                       <Calendar className={bs.bookButtonIcon} />
                       Book Appointment

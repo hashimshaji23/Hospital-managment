@@ -10,6 +10,9 @@ import doctorRoutes from "./routes/doctorRoutes.js";
 import serviceRouter from "./routes/ServiceRouter.js";
 import appointmentRouter from "./routes/appointmentRoutes.js";
 import serviceAppointmentRouter from "./routes/serviceAppointmentRouter.js";
+import departmentRoutes from "./routes/departmentRoutes.js";
+import pharmacyRoutes from "./routes/pharmacyRoutes.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
 
 // create the express app
 const app = express();
@@ -32,6 +35,9 @@ app.use("/api/auth", authRoutes);
 app.use("/api/patients", patientRoutes);
 
 app.use("/api/doctors", doctorRoutes);
+app.use("/api/departments", departmentRoutes);
+app.use("/api/pharmacy", pharmacyRoutes);
+app.use("/api/payments", paymentRoutes);
 app.use("/api/services", serviceRouter);
 app.use("/api/appointments", appointmentRouter);
 app.use("/api/service-appointments", serviceAppointmentRouter);

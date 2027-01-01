@@ -7,8 +7,10 @@ import { useAuth } from '../context/AuthContext'
 
 const navLinks = [
     { name: "Home", path: "/" },
+    { name: "Departments", path: "/departments" },
     { name: "Doctors", path: "/doctors" },
     { name: "Services", path: "/services" },
+    { name: "Pharmacy", path: "/pharmacy" },
     { name: "Contact", path: "/contact" },
 ]
 

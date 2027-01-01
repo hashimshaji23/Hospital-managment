@@ -1,6 +1,8 @@
 import bcrypt from "bcrypt";
+import mongoose from "mongoose";
 import Doctor from "../models/Doctor.js";
 import User from "../models/User.js";
+import Department from "../models/Department.js";
 import { uploadToCloudinary, deleteFromCloudinary } from "../utils/cloudinary.js";
 import JWT from 'jsonwebtoken';
 
@@ -113,6 +115,18 @@ export async function createDoctor(req, res) {
       imagePublicId = uploded?.public_id || uploded?.public_id || imagePublicId;
     }
 
+    let departmentId = null;
+    if (body.department && String(body.department).trim()) {
+      if (!mongoose.isValidObjectId(body.department)) {
+        return res.status(400).json({ success: false, message: "Invalid department selected" });
+      }
+      const deptExists = await Department.exists({ _id: body.department });
+      if (!deptExists) {
+        return res.status(404).json({ success: false, message: "Selected department not found" });
+      }
+      departmentId = body.department;
+    }
+
     const hashedPassword = await bcrypt.hash(String(body.password), 10);
     const schedule = parseScheduleInput(body.schedule);
     const doc = new Doctor({
@@ -120,6 +134,7 @@ export async function createDoctor(req, res) {
       password: hashedPassword,
       name: body.name,
       specialization: body.specialization || "",
+      department: departmentId,
       imageUrl,
       imagePublicId,
       availability: body.availability || "Available",
@@ -172,7 +187,7 @@ export async function createDoctor(req, res) {
 
 export const getDoctors = async (req, res) => {
   try {
-    const { q = "", limit: limitRaw = 200, page: pageRaw = 1 } = req.query;
+    const { q = "", department = "", limit: limitRaw = 200, page: pageRaw = 1 } = req.query;
     const limit = Math.min(500, Math.max(1, parseInt(limitRaw, 10) || 200));
     const page = Math.max(1, parseInt(pageRaw, 10) || 1);
     const skip = (page - 1) * limit;
@@ -182,9 +197,20 @@ export const getDoctors = async (req, res) => {
       const re = new RegExp(q.trim(), "i");
       match.$or = [{ name: re }, { specialization: re }, { speciality: re }, { email: re }];
     }
+    if (department && mongoose.isValidObjectId(department)) {
+      match.department = new mongoose.Types.ObjectId(department);
+    }
 
     const docs = await Doctor.aggregate([
       { $match: match },
+      {
+        $lookup: {
+          from: "departments",
+          localField: "department",
+          foreignField: "_id",
+          as: "departmentInfo",
+        },
+      },
       {
         $lookup: {
           from: "appointments",
@@ -195,6 +221,7 @@ export const getDoctors = async (req, res) => {
       },
       {
         $addFields: {
+          departmentDoc: { $arrayElemAt: ["$departmentInfo", 0] },
           appointmentsTotal: { $size: "$appointments" },
           appointmentsCompleted: {
             $size: {
@@ -219,7 +246,7 @@ export const getDoctors = async (req, res) => {
           }
         }
       },
-      { $project: { appointments: 0, password: 0 } },
+      { $project: { appointments: 0, departmentInfo: 0, password: 0 } },
       { $sort: { name: 1 } },
       { $skip: skip },
       { $limit: limit }
@@ -229,7 +256,11 @@ export const getDoctors = async (req, res) => {
       _id: d._id,
       id: d._id,
       name: d.name || "",
+      email: d.email || "",
       specialization: d.specialization || d.speciality || "",
+      department: d.departmentDoc
+        ? { _id: d.departmentDoc._id, name: d.departmentDoc.name, code: d.departmentDoc.code }
+        : null,
       fee: d.fee ?? d.fees ?? d.consultationFee ?? 0,
       imageUrl: d.imageUrl || d.image || d.avatar || null,
       appointmentsTotal: d.appointmentsTotal || 0,
@@ -262,7 +293,10 @@ export async function getDoctorById(req, res) {
 
   try {
     const { id } = req.params;
-    const doc = await Doctor.findById(id).select("-password").lean();
+    const doc = await Doctor.findById(id)
+      .select("-password")
+      .populate("department", "name code")
+      .lean();
     if (!doc) return res.status(404).json({
       success: false,
       message: "doctor not found"
@@ -312,6 +346,22 @@ export async function updateDoctor(req, res) {
 
     const updatable = ["name", "specialization", "experience", "qualifications", "location", "about", "availability", "success", "patients"];
     updatable.forEach((k) => { if (body[k] !== undefined) existing[k] = typeof body[k] === "string" ? body[k].trim() : body[k]; });
+
+    if (body.department !== undefined) {
+      const deptVal = String(body.department || "").trim();
+      if (!deptVal) {
+        existing.department = null;
+      } else {
+        if (!mongoose.isValidObjectId(deptVal)) {
+          return res.status(400).json({ success: false, message: "Invalid department selected" });
+        }
+        const deptExists = await Department.exists({ _id: deptVal });
+        if (!deptExists) {
+          return res.status(404).json({ success: false, message: "Selected department not found" });
+        }
+        existing.department = deptVal;
+      }
+    }
 
     if (body.fee !== undefined && body.fee !== "") {
       const numericFee = Number(body.fee);

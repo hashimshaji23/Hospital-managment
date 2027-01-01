@@ -1,6 +1,7 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Eye, EyeOff, Loader2, CheckCircle2, AlertCircle } from 'lucide-react'
+import { api } from '../../utils/api'
 import ImageUploadField from './ImageUploadField'
 import ScheduleBuilder, { normalizeTimeLabel } from './ScheduleBuilder'
 
@@ -47,6 +48,7 @@ const DoctorForm = ({
     email: initialData?.email || "",
     password: "",
     specialization: initialData?.specialization || "",
+    department: initialData?.department?._id || initialData?.department || "",
     experience: initialData?.experience || "",
     qualifications: initialData?.qualifications || "",
     location: initialData?.location || "",
@@ -60,6 +62,15 @@ const DoctorForm = ({
   const [schedule, setSchedule] = useState(() => normalizeInitialSchedule(initialData?.schedule))
   const [showPassword, setShowPassword] = useState(false)
   const [fieldErrors, setFieldErrors] = useState({})
+  const [departments, setDepartments] = useState([])
+
+  useEffect(() => {
+    let active = true
+    api.get("/departments")
+      .then((res) => { if (active) setDepartments(res.data || res.departments || []) })
+      .catch(() => { /* ignore if departments cannot be loaded */ })
+    return () => { active = false }
+  }, [])
 
   const updateField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -107,6 +118,7 @@ const DoctorForm = ({
     fd.append("email", form.email.trim().toLowerCase())
     if (form.password) fd.append("password", form.password)
     fd.append("specialization", form.specialization.trim())
+    fd.append("department", form.department || "")
     fd.append("experience", form.experience.trim())
     fd.append("qualifications", form.qualifications.trim())
     fd.append("location", form.location.trim())
@@ -204,6 +216,21 @@ const DoctorForm = ({
       <section className="space-y-4">
         <h2 className="text-base font-bold text-emerald-950">Professional Details</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field label="Department" hint="Assign this doctor to a hospital department.">
+            <select
+              className="input"
+              value={form.department}
+              onChange={(e) => updateField("department", e.target.value)}
+            >
+              <option value="">No department assigned</option>
+              {departments.map((dept) => (
+                <option key={dept._id} value={dept._id}>
+                  {dept.name} ({dept.code})
+                </option>
+              ))}
+            </select>
+          </Field>
+
           <Field label="Specialization">
             <input
               className="input"

@@ -108,7 +108,14 @@ const ListDoctors = () => {
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="py-3 px-4 text-gray-600">{d.specialization || "—"}</td>
+                                        <td className="py-3 px-4 text-gray-600">
+                                            <p>{d.specialization || "—"}</p>
+                                            {d.department?.name && (
+                                                <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                    {d.department.name}
+                                                </span>
+                                            )}
+                                        </td>
                                         <td className="py-3 px-4 text-gray-600">{currency(d.fee)}</td>
                                         <td className="py-3 px-4 text-gray-600">{d.appointmentsTotal ?? 0}</td>
                                         <td className="py-3 px-4">

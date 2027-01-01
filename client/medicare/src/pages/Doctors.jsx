@@ -1,20 +1,37 @@
 import React, { useEffect, useState } from 'react'
 import { doctorsPageStyles as ds } from '../assets/dummyStyles'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Search, X, Clock, Calendar, Users } from 'lucide-react'
 import { api } from '../utils/api'
 
 const Doctors = () => {
+  const [searchParams, setSearchParams] = useSearchParams()
   const [doctors, setDoctors] = useState([])
+  const [departments, setDepartments] = useState([])
+  const [selectedDept, setSelectedDept] = useState(searchParams.get("department") || "")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [query, setQuery] = useState("")
 
-  const loadDoctors = async (q = "") => {
+  useEffect(() => {
+    api.get("/departments?active=true")
+      .then((res) => setDepartments(res.data || res.departments || []))
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    const fromUrl = searchParams.get("department") || ""
+    setSelectedDept(fromUrl)
+  }, [searchParams])
+
+  const loadDoctors = async (q = "", deptId = "") => {
     setLoading(true)
     setError("")
     try {
-      const res = await api.get(`/doctors${q ? `?q=${encodeURIComponent(q)}` : ""}`)
+      const params = new URLSearchParams()
+      if (q.trim()) params.set("q", q.trim())
+      if (deptId) params.set("department", deptId)
+      const res = await api.get(`/doctors${params.toString() ? `?${params}` : ""}`)
       setDoctors(res.data || res.doctors || [])
     } catch (err) {
       setError(err.message || "Could not load doctors")
@@ -23,12 +40,16 @@ const Doctors = () => {
     }
   }
 
-  useEffect(() => { loadDoctors() }, [])
-
   useEffect(() => {
-    const t = setTimeout(() => loadDoctors(query), 350)
+    const t = setTimeout(() => loadDoctors(query, selectedDept), query ? 300 : 0)
     return () => clearTimeout(t)
-  }, [query])
+  }, [query, selectedDept])
+
+  const handleSelectDept = (deptId) => {
+    setSelectedDept(deptId)
+    if (deptId) setSearchParams({ department: deptId })
+    else setSearchParams({})
+  }
 
   return (
     <div className={ds.mainContainer}>
@@ -58,10 +79,40 @@ const Doctors = () => {
           </div>
         </div>
 
+        {departments.length > 0 && (
+          <div className="flex flex-wrap items-center justify-center gap-2 mb-8">
+            <button
+              type="button"
+              onClick={() => handleSelectDept("")}
+              className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+                !selectedDept
+                  ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                  : "bg-white text-emerald-800 border-emerald-200 hover:bg-emerald-50"
+              }`}
+            >
+              All Departments
+            </button>
+            {departments.map((dept) => (
+              <button
+                key={dept._id}
+                type="button"
+                onClick={() => handleSelectDept(dept._id)}
+                className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+                  selectedDept === dept._id
+                    ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                    : "bg-white text-emerald-800 border-emerald-200 hover:bg-emerald-50"
+                }`}
+              >
+                {dept.name}
+              </button>
+            ))}
+          </div>
+        )}
+
         {error && (
           <div className={ds.errorContainer}>
             <p className={ds.errorText}>{error}</p>
-            <button className={ds.retryButton} onClick={() => loadDoctors(query)}>Retry</button>
+            <button className={ds.retryButton} onClick={() => loadDoctors(query, selectedDept)}>Retry</button>
           </div>
         )}
 
